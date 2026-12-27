@@ -60,7 +60,7 @@
 		<string>NSUserActivityTypeBrowsingWeb</string>
 	</array>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
+	<false/>
 	<key>SUFeedURL</key>
 	<string>https://browsync.ct106.com/appcast.xml</string>
 	<key>SUPublicEDKey</key>

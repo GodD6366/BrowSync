@@ -25,6 +25,8 @@ struct Browser: Codable, Identifiable, Hashable {
     // MARK: Standard Browsers
     static let safari = Browser(id: "safari", displayName: "Safari", bundleIdentifier: "com.apple.Safari", sfSymbol: "safari", extensionBasePath: nil, isCustom: false)
     static let chrome = Browser(id: "chrome", displayName: "Chrome", bundleIdentifier: "com.google.Chrome", sfSymbol: "circle.grid.cross", extensionBasePath: "Google/Chrome", isCustom: false)
+    // Reuse the discovery/custom ID so existing pairings and backups stay valid.
+    static let egoLite = Browser(id: "com.citrolabs.ego.lite", displayName: "ego lite", bundleIdentifier: "com.citrolabs.ego.lite", sfSymbol: "e.circle", extensionBasePath: "Citro Labs/ego lite", isCustom: false)
     static let arc = Browser(id: "arc", displayName: "Arc", bundleIdentifier: "company.thebrowser.Browser", sfSymbol: "arc.circle", extensionBasePath: "Arc/User Data", isCustom: false)
     static let edge = Browser(id: "edge", displayName: "Edge", bundleIdentifier: "com.microsoft.edgemac", sfSymbol: "e.circle", extensionBasePath: "Microsoft Edge", isCustom: false)
     static let brave = Browser(id: "brave", displayName: "Brave", bundleIdentifier: "com.brave.Browser", sfSymbol: "b.circle", extensionBasePath: "BraveSoftware/Brave-Browser", isCustom: false)
@@ -38,7 +40,7 @@ struct Browser: Codable, Identifiable, Hashable {
     static let browseros = Browser(id: "browseros", displayName: "BrowserOS", bundleIdentifier: "com.browseros.browser", sfSymbol: "b.circle", extensionBasePath: "BrowserOS", isCustom: false)
 
     private static let builtInBrowsers: [Browser] = [
-        .safari, .chrome, .arc, .edge, .brave, .firefox, .libreWolf, .vivaldi, .opera, .yandex, .orion, .helium, .browseros
+        .safari, .chrome, .egoLite, .arc, .edge, .brave, .firefox, .libreWolf, .vivaldi, .opera, .yandex, .orion, .helium, .browseros
     ]
     
     // Keep the shipped IDs readable even when a browser is uninstalled:
@@ -319,6 +321,13 @@ struct Browser: Codable, Identifiable, Hashable {
         let decodedCustom = try container.decodeIfPresent(Bool.self, forKey: .isCustom) ?? false
         // A discovered browser's name can change with an app update; equality
         // compares every field, so settings must resolve to the live entry.
+        // A manually added ego lite used its bundle ID as the key too. Resolve
+        // the old dictionary to the same value as the new registry entry.
+        if decodedCustom, decodedID == Self.egoLite.id,
+           try container.decode(String.self, forKey: .bundleIdentifier) == Self.egoLite.bundleIdentifier {
+            self = .egoLite
+            return
+        }
         if !decodedCustom, let standard = Browser.standardBrowsers.first(where: { $0.id == decodedID }) {
             self = standard
             return

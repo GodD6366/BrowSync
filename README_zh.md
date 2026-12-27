@@ -2,6 +2,17 @@
 
 [简体中文] | [English](README.md)
 
+## ego lite
+
+本分支将 ego lite 作为内置浏览器，与 Chrome 分别配对。保留旧版自动发现使用的 `com.citrolabs.ego.lite` 标识。下方商店和官网下载链接提供上游版本。
+
+1. 在 Apple Silicon Mac 上用 Xcode 运行 `./test.sh --local`。产物在 `build/LocalDerivedData/Build/Products/Release/BrowSync.app`。脚本只构建和本机签名，不安装或启动。与上游版使用同一应用标识和端口，请勿同时运行。新配置默认关闭上游自动更新。
+2. 打开本地版，在 Chrome 和 ego lite 的目标资料中分别安装[商店扩展](https://chromewebstore.google.com/detail/nahmlhblgjnkkcmaiicngaepeepofpkh)。依次确认连接，出现浏览器选择框时选择刚启用扩展的浏览器。每款浏览器同时配对一份资料。
+3. 在「书签同步」中勾选 Chrome、ego lite 和 Safari，按提示授权 `~/Library/Safari`。Safari 书签使用本机文件夹授权，无需启用 Safari 网页扩展。无需开启登录状态同步或修改默认浏览器。
+4. 先给每个浏览器指定一个测试文件夹，选择「多向合并」，保留安全模式。开启书签同步，点「立即同步」并核对预览。安全模式会要求确认写入。扩大范围前备份，再按需开启自动同步。
+
+本地版保留沙盒，未公证，不包含开发团队的 iCloud 和 App Group 权限。Safari 自身的 iCloud 由系统管理。
+
 **同览 (BrowSync)** 是一款 macOS 原生的跨浏览器分流与同步中枢。它打通 Safari、所有 Chromium 内核浏览器与 Firefox，智能分流链接并实时同步数据，为您统一浏览体验。
 
 <a href="https://apps.apple.com/cn/app/id6784604835?mt=12"><img src="BrowSync/Resources/Marketing/download-on-app-store-zh.svg" height="40" alt="从 App Store 下载"></a> <a href="https://chrome.google.com/webstore/detail/nahmlhblgjnkkcmaiicngaepeepofpkh"><img src="BrowSync/Resources/Marketing/chrome-web-store-badge.png" height="40" alt="Available in the Chrome Web Store"></a> <a href="https://addons.mozilla.org/zh-CN/firefox/addon/brow-sync/"><img src="https://img.shields.io/badge/Firefox_Add--on-FF7139?style=for-the-badge&logo=firefox&logoColor=white" height="40" alt="获取 Firefox 附加组件"></a>

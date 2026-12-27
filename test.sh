@@ -1,7 +1,12 @@
 #!/bin/bash
 
 # Stop on error
-set -e
+set -eo pipefail
+
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--local" ]; }; then
+    echo "Usage: ./test.sh [--local]" >&2
+    exit 2
+fi
 
 # Project root directory
 PROJECT_ROOT="."
@@ -20,6 +25,14 @@ if [ -d "${BUILD_DIR}" ]; then
     # rm -rf "${BUILD_DIR}"
 fi
 
+# The fork can be built without registering devices or using the author's team.
+signing=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration)
+if [ "${1:-}" = "--local" ]; then
+    signing=(CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM=)
+    DERIVED_DATA_DIR="${BUILD_DIR}/LocalDerivedData"
+    BUILT_APP_PATH="${DERIVED_DATA_DIR}/Build/Products/Release/${APP_NAME}"
+fi
+
 # 2. Run compilation
 echo "🏗️ Compiling Release version..."
 if xcodebuild -project "${PROJECT_ROOT}/BrowSync.xcodeproj" \
@@ -27,8 +40,7 @@ if xcodebuild -project "${PROJECT_ROOT}/BrowSync.xcodeproj" \
            -configuration "Release" \
            -destination "platform=macOS,arch=arm64" \
            -derivedDataPath "${DERIVED_DATA_DIR}" \
-           -allowProvisioningUpdates \
-           -allowProvisioningDeviceRegistration \
+           "${signing[@]}" \
            SWIFT_ACTIVE_COMPILATION_CONDITIONS="\$(inherited) LOCAL_PRO_TEST" \
            build; then
     echo "✅ Compilation successful!"
@@ -41,6 +53,30 @@ fi
 if [ ! -d "${BUILT_APP_PATH}" ]; then
     echo "❌ ${APP_NAME} not found in build directory"
     exit 1
+fi
+
+if [ "${1:-}" = "--local" ]; then
+    # Keep the sandbox and scoped folder grants. Team-only iCloud and shared
+    # group entitlements are unavailable to ad-hoc signed local builds.
+    local_entitlements="${DERIVED_DATA_DIR}/Local.entitlements"
+    /usr/bin/plutil -convert xml1 -o "$local_entitlements" BrowSync.entitlements
+    for key in com.apple.developer.icloud-container-identifiers com.apple.developer.ubiquity-kvstore-identifier com.apple.security.application-groups; do
+        /usr/libexec/PlistBuddy -c "Delete :$key" "$local_entitlements"
+    done
+    /usr/bin/plutil -convert xml1 -o - "$local_entitlements" | /usr/bin/perl -pe 's/\$\(PRODUCT_BUNDLE_IDENTIFIER\)/com.ct106.browsync/g' > "${local_entitlements}.expanded"
+    /usr/bin/plutil -convert xml1 -o "${local_entitlements}.extension" SafariExtension.entitlements
+    /usr/libexec/PlistBuddy -c 'Delete :com.apple.security.application-groups' "${local_entitlements}.extension"
+    for extension in "${BUILT_APP_PATH}"/Contents/PlugIns/*.appex; do
+        [ -d "$extension" ] || continue
+        codesign --force --sign - --entitlements "${local_entitlements}.extension" "$extension"
+    done
+    # Xcode strips headers/modules when embedding Sparkle, invalidating its resource seal.
+    codesign --force --sign - --options runtime "${BUILT_APP_PATH}/Contents/Frameworks/Sparkle.framework"
+    cp LICENSE "${BUILT_APP_PATH}/Contents/Resources/BrowSync-LICENSE.txt"
+    codesign --force --sign - --entitlements "${local_entitlements}.expanded" "$BUILT_APP_PATH"
+    codesign --verify --deep --strict "$BUILT_APP_PATH"
+    echo "Local build ready at ${BUILT_APP_PATH}"
+    exit 0
 fi
 
 # CI and local verification can exercise the release build without replacing

@@ -7,7 +7,7 @@ import SwiftUI
 private func openBookmarkManager(for browser: Browser, appState: AppState) {
     let managerURL: URL?
     switch browser.id {
-    case "chrome", "arc", "orion", "helium", "browseros":
+    case Browser.egoLite.id, "chrome", "arc", "orion", "helium", "browseros":
         managerURL = URL(string: "chrome://bookmarks")
     case "edge":
         managerURL = URL(string: "edge://favorites")

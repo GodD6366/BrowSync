@@ -43,6 +43,47 @@ private enum BookmarkRootMappingTests {
                    "Removing the custom entry invalidates the lookup")
     }
 
+    static func testEgoLitePairing() throws {
+        let id = "com.citrolabs.ego.lite"
+        let hosts = Browser.runningBrowsers(in: Browser.registeredBrowsers(including: []),
+                                            runningBundleIDs: [id, "com.google.Chrome", "com.apple.Safari"])
+        try expect(hosts == [.safari, .chrome, .egoLite], "Missing or duplicated participant")
+        let chromium = hosts.filter { $0 != .safari && !$0.usesFirefoxExtension }
+        func pair(_ hosts: [Browser], _ saved: String?) -> Browser.PairingDecision {
+            Browser.pairingDecision(candidates: hosts, reportedID: "chrome", savedBundleID: saved, trustsReportedID: false)
+        }
+        try expect(pair(chromium, nil) == .choose, "Do not infer the host from a shared Chrome UA")
+        try expect(pair(chromium, id) == .host(.egoLite) && pair(chromium, "com.google.Chrome") == .host(.chrome),
+                   "Remember each installation independently")
+        try expect(pair([.chrome], id) == .unavailable, "Never redirect an offline ego lite to Chrome")
+        try expect(Browser.archivedBrowser(for: id + "-main") == .egoLite, "Keep the discovered backup identity")
+        let legacy = Browser(id: id, displayName: "Ego", bundleIdentifier: id,
+                             sfSymbol: "globe", extensionBasePath: nil, isCustom: true)
+        let data = try JSONEncoder().encode([legacy, Browser.egoLite, Browser.chrome])
+        let decoded = try JSONDecoder().decode([Browser].self, from: data)
+        try expect(decoded == [.egoLite, .egoLite, .chrome], "Legacy and current bookmarks must use the same identity")
+    }
+
+    static func testEgoLiteSafariMerge() throws {
+        let plist = syntheticSafariPlist()
+        let folder = "Bookmarks Bar/Synced"
+        let sources: [Browser] = [.chrome, .egoLite]
+        let items = sources.map { bookmark($0.id, $0.displayName, parent: "1", browser: $0) }
+        let context = try unwrap(SafariPlist.nativeContext(plist: plist, data: try plistData(plist), folderPath: folder).context,
+                                 "Missing Safari folder")
+        let plan = BookmarkAggregatePlanner.plan(target: .safari, context: context,
+            contributions: items.map { .init(source: $0.sourceBrowser, desired: [$0], removals: []) }, conflicts: [])
+        let updated = try unwrap(SafariPlist.applying(plan.operations, to: plist, scopeRootId: context.scopeRootId).plist,
+                                 "Failed to apply both contributions")
+        let actual = SafariPlist.parseBookmarks(updated)
+        for item in items {
+            try expect(actual.filter { $0.url == item.url && $0.parentId == context.scopeRootId }.count == 1,
+                       "Both Chromium browsers must contribute exactly once")
+        }
+        let before = try outsideOfSynced(plist), after = try outsideOfSynced(updated)
+        try expect(before == after, "The merge must stay inside the chosen Safari folder")
+    }
+
     static func testFirstOneWayObservation() throws {
         let source = Browser(id: "test.Aside", displayName: "Aside", bundleIdentifier: "test.Aside",
                              sfSymbol: "globe", extensionBasePath: nil, isCustom: true)
@@ -430,6 +471,8 @@ private enum BookmarkRootMappingTests {
             ("protect duplicate folder branches and native targets", testIsolatedSubtrees),
             ("duplicate bookmark IDs are safe", testDuplicateBookmarkIDs),
             ("initial one-way sync contributes the existing custom source library", testFirstOneWayObservation),
+            ("ego lite and Chrome pair independently", testEgoLitePairing),
+            ("ego lite and Chrome merge into a scoped Safari tree", testEgoLiteSafariMerge),
             ("custom browser IDs decode in sync and backup envelopes", testCustomBrowserMessages),
             ("old Gecko builds see their real host's settings under firefox", testLegacyGeckoPresentation),
             ("loopback peers are identified from the TCP table", testLoopbackPeer),

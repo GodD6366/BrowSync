@@ -26,7 +26,8 @@ async function loadWorker(relativePath, browser, reportedBrowser = browser, prio
   const sent = [];
   const sockets = [];
   let mutationAttempts = 0;
-  const roots = browser !== 'chrome'
+  const isGecko = relativePath.startsWith('Firefox');
+  const roots = isGecko
     ? { tree: 'root________', bar: 'toolbar_____', menu: 'menu________', other: 'unfiled_____', mobile: 'mobile____' }
     : { tree: '0', bar: '1', other: '2', mobile: '3' };
   const values = {
@@ -40,7 +41,7 @@ async function loadWorker(relativePath, browser, reportedBrowser = browser, prio
   };
   const nodes = new Map([
     [roots.tree, { id: roots.tree, title: 'root' }],
-    [roots.bar, { id: roots.bar, title: browser !== 'chrome' ? 'Bookmarks Toolbar' : 'Bookmarks Bar', parentId: roots.tree }],
+    [roots.bar, { id: roots.bar, title: isGecko ? 'Bookmarks Toolbar' : 'Bookmarks Bar', parentId: roots.tree }],
     [roots.other, { id: roots.other, title: 'Other Bookmarks', parentId: roots.tree }],
     ...(roots.menu ? [[roots.menu, { id: roots.menu, title: 'Bookmarks Menu', parentId: roots.tree }]] : []),
     ...(roots.mobile ? [[roots.mobile, { id: roots.mobile, title: 'Mobile Bookmarks', parentId: roots.tree }]] : []),
@@ -173,7 +174,7 @@ async function loadWorker(relativePath, browser, reportedBrowser = browser, prio
     cookies: { onChanged: events.cookieChanged, async getAll() { return []; }, async set() {}, async remove() {} }
   };
   const sandbox = {
-    chrome, browser: chrome, WebSocket: TestWebSocket, navigator: { userAgent: browser !== 'chrome' ? 'Firefox/159.0' : 'Chrome/156.0' },
+    chrome, browser: chrome, WebSocket: TestWebSocket, navigator: { userAgent: isGecko ? 'Firefox/159.0' : 'Chrome/156.0' },
     crypto: { randomUUID: require('node:crypto').randomUUID }, URL, URLSearchParams, console,
     setTimeout, clearTimeout, setInterval, clearInterval, TextEncoder, TextDecoder, structuredClone
   };
@@ -429,6 +430,8 @@ async function testPairingRestart(path, host, reported, previous, expectedLegacy
   await testStatePolicyBroadcast('ChromiumExtension/background/service-worker.js', 'chrome');
   await testStatePolicyBroadcast('FirefoxExtension/background/service-worker.js', 'firefox');
   await testWorker('ChromiumExtension/background/service-worker.js', 'chrome');
+  // The Chromium UA reports Chrome, then native host pairing assigns ego lite.
+  await testWorker('ChromiumExtension/background/service-worker.js', 'com.citrolabs.ego.lite', 'chrome');
   await testWorker('FirefoxExtension/background/service-worker.js', 'firefox');
   await testWorker('FirefoxExtension/background/service-worker.js', 'librewolf');
   await testWorker('FirefoxExtension/background/service-worker.js', 'futurebrowser');
@@ -450,7 +453,7 @@ async function testPairingRestart(path, host, reported, previous, expectedLegacy
     const freshViaOldApp = await loadWorker(worker, 'chrome', 'chrome', {}, false, true);
     assert.equal(freshViaOldApp.values.legacyBrowserId, 'chrome', `${worker}: an older app's acked ID is kept for a later app update`);
   }
-  console.log('PASS: Chromium, Firefox and LibreWolf bookmark event wiring with synthetic trees');
+  console.log('PASS: Chrome, ego lite, Firefox and LibreWolf bookmark event wiring with synthetic trees');
 })().catch(error => {
   console.error(`FAIL: ${error.stack || error}`);
   process.exitCode = 1;

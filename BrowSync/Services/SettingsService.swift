@@ -20,7 +20,7 @@ struct GeneralSettings: Codable, Equatable {
     var notifyBrowserConnected: Bool = true
 
     // Auto update (Sparkle placeholder)
-    var autoUpdate: Bool = true
+    var autoUpdate: Bool = false
     
     // Analytics
     var analyticsEnabled: Bool = false
@@ -48,12 +48,13 @@ struct GeneralSettings: Codable, Equatable {
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         notifySyncComplete = try container.decodeIfPresent(Bool.self, forKey: .notifySyncComplete) ?? true
         notifyBrowserConnected = try container.decodeIfPresent(Bool.self, forKey: .notifyBrowserConnected) ?? true
-        autoUpdate = try container.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? true
+        autoUpdate = try container.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? false
         analyticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .analyticsEnabled) ?? false
         analyticsOptInPrompted = try container.decodeIfPresent(Bool.self, forKey: .analyticsOptInPrompted) ?? false
         firstLaunchDate = try container.decodeIfPresent(Date.self, forKey: .firstLaunchDate)
         iCloudSync = try container.decodeIfPresent(Bool.self, forKey: .iCloudSync) ?? false
         customBrowsers = try container.decodeIfPresent([Browser].self, forKey: .customBrowsers) ?? []
+        customBrowsers.removeAll { $0 == .egoLite }
     }
 }
 
